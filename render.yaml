@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: eventmemory-api
+    runtime: docker
+    dockerfilePath: ./src/EventMemory.Api/Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: Database__SkipMigrations
+        value: false
+      - key: Storage__Provider
+        value: Supabase
+      - key: DATABASE_URL
+        sync: false
+      - key: Frontend__BaseUrl
+        sync: false
+      - key: Api__BaseUrl
+        sync: false
+      - key: Cors__AllowedOriginsCsv
+        sync: false
+      - key: Supabase__Url
+        sync: false
+      - key: Supabase__ServiceRoleKey
+        sync: false
+      - key: Supabase__StorageBucket
+        sync: false
+      - key: Supabase__StorageBucketIsPublic
+        value: true
+      - key: Supabase__SignedUrlExpiresInSeconds
+        value: 604800

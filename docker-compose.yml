@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: eventmemory-postgres
+    environment:
+      POSTGRES_DB: eventmemory
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "55432:5432"
+    volumes:
+      - eventmemory-postgres:/var/lib/postgresql/data
+
+volumes:
+  eventmemory-postgres:
