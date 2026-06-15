@@ -1,0 +1,63 @@
+name: Deploy Backend to Google Cloud Run
+
+on:
+  workflow_dispatch:
+
+env:
+  REGION: us-central1
+  SERVICE_NAME: eventmemory-api
+  REPOSITORY: eventmemory
+  IMAGE_NAME: eventmemory-api
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker auth
+        run: gcloud auth configure-docker "${{ env.REGION }}-docker.pkg.dev" --quiet
+
+      - name: Build image
+        run: |
+          IMAGE="${{ env.REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.REPOSITORY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
+          docker build -f src/EventMemory.Api/Dockerfile -t "$IMAGE" .
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Push image
+        run: docker push "$IMAGE"
+
+      - name: Deploy Cloud Run service
+        run: |
+          gcloud run deploy "${{ env.SERVICE_NAME }}" \
+            --project "${{ secrets.GCP_PROJECT_ID }}" \
+            --image "$IMAGE" \
+            --region "${{ env.REGION }}" \
+            --platform managed \
+            --allow-unauthenticated \
+            --port 8080 \
+            --set-env-vars "ASPNETCORE_ENVIRONMENT=Production" \
+            --set-env-vars 'ASPNETCORE_URLS=http://0.0.0.0:${PORT}' \
+            --set-env-vars "DATABASE_URL=${{ secrets.DATABASE_URL }}" \
+            --set-env-vars "Storage__Provider=Supabase" \
+            --set-env-vars "Supabase__Url=${{ secrets.SUPABASE_URL }}" \
+            --set-env-vars "Supabase__ServiceRoleKey=${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
+            --set-env-vars "Supabase__StorageBucket=event-memories" \
+            --set-env-vars "Supabase__StorageBucketIsPublic=true" \
+            --set-env-vars "Supabase__SignedUrlExpiresInSeconds=604800" \
+            --set-env-vars "Database__SkipMigrations=true" \
+            --set-env-vars "^@^Cors__AllowedOriginsCsv=${{ secrets.CORS_ALLOWED_ORIGINS_CSV }}"

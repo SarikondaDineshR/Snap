@@ -1,0 +1,68 @@
+name: Deploy Full MVP
+
+on:
+  workflow_dispatch:
+
+env:
+  GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  GCP_REGION: ${{ secrets.GCP_REGION }}
+  CLOUD_RUN_SERVICE: eventmemory-api
+  ARTIFACT_REPOSITORY: eventmemory
+  IMAGE_NAME: eventmemory-api
+  BACKEND_DOCKERFILE: src/EventMemory.Api/Dockerfile
+  FRONTEND_ROOT: web/eventmemory-web
+  DATABASE_URL: ${{ secrets.DATABASE_URL }}
+  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+  SUPABASE_STORAGE_BUCKET: ${{ secrets.SUPABASE_STORAGE_BUCKET }}
+  NEXT_PUBLIC_API_BASE_URL: ${{ secrets.NEXT_PUBLIC_API_BASE_URL }}
+  NEXT_PUBLIC_WEB_BASE_URL: ${{ secrets.NEXT_PUBLIC_WEB_BASE_URL }}
+  BACKEND_URL: ${{ secrets.NEXT_PUBLIC_API_BASE_URL }}
+  FRONTEND_URL: ${{ secrets.NEXT_PUBLIC_WEB_BASE_URL }}
+  CORS_ALLOWED_ORIGINS_CSV: ${{ secrets.NEXT_PUBLIC_WEB_BASE_URL }},http://localhost:3000,http://localhost:3001
+  DATABASE_SKIP_MIGRATIONS: "true"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Select GCP project
+        run: gcloud config set project "${{ secrets.GCP_PROJECT_ID }}"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Vercel CLI
+        run: npm install -g vercel
+
+      - name: Link Vercel project
+        working-directory: web/eventmemory-web
+        run: |
+          mkdir -p .vercel
+          cat > .vercel/project.json <<EOF
+          {
+            "orgId": "${{ secrets.VERCEL_ORG_ID }}",
+            "projectId": "${{ secrets.VERCEL_PROJECT_ID }}"
+          }
+          EOF
+
+      - name: Deploy backend, frontend, env, and smoke tests
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: bash scripts/deploy-all.sh

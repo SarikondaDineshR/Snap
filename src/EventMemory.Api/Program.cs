@@ -7,9 +7,19 @@ using EventMemory.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
 var platformPort = Environment.GetEnvironmentVariable("PORT");
-if (!string.IsNullOrWhiteSpace(platformPort) && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")))
+var aspNetCoreUrls = Environment.GetEnvironmentVariable("ASPNETCORE_URLS");
+if (!string.IsNullOrWhiteSpace(platformPort) &&
+    (string.IsNullOrWhiteSpace(aspNetCoreUrls) ||
+     aspNetCoreUrls.Contains("${PORT}", StringComparison.OrdinalIgnoreCase) ||
+     aspNetCoreUrls.Contains("$PORT", StringComparison.OrdinalIgnoreCase)))
 {
-    Environment.SetEnvironmentVariable("ASPNETCORE_URLS", $"http://+:{platformPort}");
+    var urls = string.IsNullOrWhiteSpace(aspNetCoreUrls)
+        ? $"http://0.0.0.0:{platformPort}"
+        : aspNetCoreUrls
+            .Replace("${PORT}", platformPort, StringComparison.OrdinalIgnoreCase)
+            .Replace("$PORT", platformPort, StringComparison.OrdinalIgnoreCase);
+
+    Environment.SetEnvironmentVariable("ASPNETCORE_URLS", urls);
 }
 
 var builder = WebApplication.CreateBuilder(args);
